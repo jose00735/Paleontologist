@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,17 +30,51 @@ import (
 	"paleontologist/vmdk"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 func usage() {
 	fmt.Fprintf(os.Stderr, `Paleontologist %s — read btrfs, ext2/3/4, NTFS and FAT disks inside VMware .vmdk files (read-only)
 
-USAGE
+%s`, version, commands())
+}
+
+func commands() string {
+	if runtime.GOOS == "linux" {
+		return `USAGE
+  paleontologist                                  open the window
+  paleontologist gui <disk.vmdk>                  open the window with this disk
+  paleontologist <disk.vmdk>                      mount it (same as "mount")
+  paleontologist mount <disk.vmdk> [folder]       show the disk as a folder, by default in ~/Paleontologist
+  paleontologist mounts                           what is mounted now
+  paleontologist umount <folder | disk | all>     unmount
+  paleontologist info <disk.vmdk>                 show disk, partitions, filesystems, subvolumes
+  paleontologist ls <disk.vmdk> [path]            list a folder inside the disk
+  paleontologist find <disk.vmdk> <pattern> [folder]
+                                                  find names, for example "*.msstyles"; capitals do not matter
+  paleontologist cat <disk.vmdk> <file>           write a file to the standard output
+  paleontologist extract <disk.vmdk> <path> <destination folder>
+                                                  copy a file or folder out of the disk
+  paleontologist serve <disk.vmdk>                show the disk in a web browser
+
+OPTIONS
+  -partition N   use partition N (default: the largest readable partition)
+  -subvol PATH   show this folder/subvolume as the root (e.g. "@home" or "Users")
+  -background    mount: return at once and stay mounted until "umount"; prints the folder
+  -json          info, ls, find, mount, mounts: answer in JSON, for scripts
+  -port P        serve: local port (default: any free port)
+
+No password is needed, and nothing is ever written to the disk.
+`
+	}
+	return `USAGE
   paleontologist <disk.vmdk>                      mount as a Windows drive (same as "mount")
   paleontologist mount <disk.vmdk> [options]      mount as a drive letter and open Explorer
   paleontologist serve <disk.vmdk> [options]      only start the web server (browser / WebDAV)
   paleontologist info <disk.vmdk>                 show disk, partitions, filesystems, subvolumes
   paleontologist ls <disk.vmdk> [path]            list a folder inside the disk
+  paleontologist find <disk.vmdk> <pattern> [folder]
+                                                  find names, for example "*.docx"
+  paleontologist cat <disk.vmdk> <file>           write a file to the standard output
   paleontologist extract <disk.vmdk> <path> <destination folder>
                                                   copy a file or folder out of the disk
   paleontologist fix-webdav-limit                 (Windows, run as administrator) allow files
@@ -50,14 +85,18 @@ OPTIONS
   -drive X       drive letter to use (default: last free letter, e.g. Z)
   -port P        local port (default: any free port)
   -subvol PATH   show this folder/subvolume as the drive root (e.g. "@home" or "Users")
+  -json          info, ls, find: answer in JSON, for scripts
 
 You can also drag a .vmdk file onto paleontologist.exe.
-`, version)
+`
 }
 
 func main() {
 	log.SetFlags(0)
 	args := os.Args[1:]
+	if len(args) == 0 && runtime.GOOS == "linux" {
+		args = []string{"gui"}
+	}
 	interactive := false
 	if len(args) == 0 {
 		if runtime.GOOS != "windows" {
@@ -76,7 +115,7 @@ func main() {
 	}
 	cmd := args[0]
 	switch cmd {
-	case "mount", "serve", "info", "ls", "extract", "fix-webdav-limit", "help", "-h", "--help", "version":
+	case "mount", "serve", "info", "ls", "extract", "find", "cat", "umount", "unmount", "mounts", "gui", "api", "fix-webdav-limit", "help", "-h", "--help", "version", "--version":
 		args = args[1:]
 	default:
 		cmd = "mount"
@@ -91,7 +130,7 @@ func main() {
 	case "help", "-h", "--help":
 		usage()
 		return
-	case "version":
+	case "version", "--version":
 		fmt.Println(version)
 		return
 	case "fix-webdav-limit":
@@ -102,8 +141,24 @@ func main() {
 		err = cmdLs(args)
 	case "extract":
 		err = cmdExtract(args)
+	case "find":
+		err = cmdFind(args)
+	case "cat":
+		err = cmdCat(args)
+	case "umount", "unmount":
+		err = cmdUmount(args)
+	case "mounts":
+		err = cmdMounts(args)
+	case "gui":
+		err = openWindow(args)
+	case "api":
+		err = cmdAPI()
 	case "mount", "serve":
-		err = cmdMount(args, cmd == "mount")
+		if cmd == "mount" && runtime.GOOS == "linux" {
+			err = cmdMountLinux(args)
+		} else {
+			err = cmdMount(args, cmd == "mount")
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "\nERROR:", err)
@@ -124,6 +179,11 @@ func parse(args []string) (*flag.FlagSet, []string, *opts) {
 	fs.StringVar(&o.drive, "drive", "", "")
 	fs.IntVar(&o.port, "port", 0, "")
 	fs.StringVar(&o.subvol, "subvol", "", "")
+	fs.StringVar(&o.at, "at", "", "")
+	fs.BoolVar(&o.json, "json", false, "")
+	fs.BoolVar(&o.background, "background", false, "")
+	fs.BoolVar(&o.background, "b", false, "")
+	fs.BoolVar(&o.child, "child", false, "") // internal: started by -background
 	var pos []string
 	for len(args) > 0 {
 		fs.Parse(args)
@@ -142,6 +202,9 @@ type opts struct {
 	drive     string
 	port      int
 	subvol    string
+
+	at                      string // Linux: the folder to mount at
+	json, background, child bool
 }
 
 type opened struct {
@@ -270,6 +333,13 @@ func cmdInfo(args []string) error {
 	if len(pos) < 1 {
 		return errors.New("usage: paleontologist info <disk.vmdk>")
 	}
+	if o.json {
+		d, err := describe(pos[0])
+		if err != nil {
+			return err
+		}
+		return printJSON(d)
+	}
 	d, err := vmdk.Open(pos[0])
 	if err != nil {
 		return err
@@ -333,6 +403,13 @@ func cmdLs(args []string) error {
 	p := ""
 	if len(pos) > 1 {
 		p = strings.Trim(filepath.ToSlash(pos[1]), "/")
+	}
+	if o.json {
+		files, err := list(op, p)
+		if err != nil {
+			return err
+		}
+		return printJSON(files)
 	}
 	f := op.fs
 	n, err := vfs.Resolve(f, op.root, p, true)
@@ -472,6 +549,8 @@ func cmdExtract(args []string) error {
 		name = op.label()
 	}
 	x := &extractor{fs: op.fs, start: time.Now()}
+	x.progress = func(string) { fmt.Fprintf(os.Stderr, "\r%d files, %.1f MB ...", x.files, float64(x.bytes)/(1<<20)) }
+	x.problem = func(file string, err error) { fmt.Fprintf(os.Stderr, "\n  %s: %v", file, err) }
 	err = x.copy(ino, filepath.Join(dest, safeName(name)), 0)
 	fmt.Printf("\nDone: %d files, %d folders, %.1f MB in %s", x.files, x.dirs, float64(x.bytes)/(1<<20), time.Since(x.start).Round(time.Second))
 	if x.skipped > 0 {
@@ -492,6 +571,36 @@ type extractor struct {
 	files, dirs, skipped, renamed, failed int
 	bytes                                 int64
 	start, last                           time.Time
+	problems                              []string
+
+	ctx      context.Context              // nil: cannot be stopped
+	progress func(name string)            // called now and then
+	problem  func(file string, err error) // one file could not be copied
+}
+
+func (x *extractor) stopped() bool { return x.ctx != nil && x.ctx.Err() != nil }
+
+// Read lets a copy stop in the middle of a big file.
+type stoppable struct {
+	io.Reader
+	x *extractor
+}
+
+func (s stoppable) Read(p []byte) (int, error) {
+	if s.x.stopped() {
+		return 0, s.x.ctx.Err()
+	}
+	n, err := s.Reader.Read(p)
+	s.x.bytes += int64(n)
+	s.x.tick("")
+	return n, err
+}
+
+func (x *extractor) tick(name string) {
+	if x.progress != nil && time.Since(x.last) > 200*time.Millisecond {
+		x.last = time.Now()
+		x.progress(name)
+	}
 }
 
 func (x *extractor) copy(ino vfs.Node, dst string, depth int) (err error) {
@@ -539,8 +648,13 @@ func (x *extractor) copy(ino vfs.Node, dst string, depth int) (err error) {
 				x.renamed++
 			}
 			if err := x.copy(e.Node, filepath.Join(dst, n), depth+1); err != nil {
+				if x.stopped() {
+					return err
+				}
 				x.failed++
-				fmt.Fprintf(os.Stderr, "\n  %s: %v", filepath.Join(dst, n), err)
+				if x.problem != nil {
+					x.problem(filepath.Join(dst, n), err)
+				}
 			}
 		}
 		os.Chtimes(dst, st.Mtime, st.Mtime)
@@ -553,21 +667,20 @@ func (x *extractor) copy(ino vfs.Node, dst string, depth int) (err error) {
 		if err != nil {
 			return err
 		}
-		n, err := io.Copy(out, io.NewSectionReader(f, 0, f.Size()))
+		_, err = io.CopyBuffer(struct{ io.Writer }{out}, stoppable{io.NewSectionReader(f, 0, f.Size()), x}, make([]byte, 1<<20))
 		cerr := out.Close()
 		if err == nil {
 			err = cerr
 		}
 		if err != nil {
+			if x.stopped() {
+				os.Remove(dst) // half a file helps nobody
+			}
 			return err
 		}
 		os.Chtimes(dst, st.Mtime, st.Mtime)
 		x.files++
-		x.bytes += n
-		if time.Since(x.last) > 500*time.Millisecond {
-			x.last = time.Now()
-			fmt.Printf("\r%d files, %.1f MB ...", x.files, float64(x.bytes)/(1<<20))
-		}
+		x.tick(path.Base(filepath.ToSlash(dst)))
 	default:
 		x.skipped++
 	}

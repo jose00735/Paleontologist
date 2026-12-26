@@ -1,0 +1,6 @@
+dist/
+window/target/
+*.exe
+/paleontologist
+packaging/arch/pkg/
+packaging/arch/src/

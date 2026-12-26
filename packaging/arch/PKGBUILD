@@ -1,0 +1,42 @@
+# Arch package for Paleontologist. Build it with ../../make-arch-package.sh, from the last commit of this folder.
+pkgname=paleontologist
+pkgver=1.2.0
+pkgrel=1
+pkgdesc='Opens the Linux or Windows disk inside a VMware .vmdk: browse, copy out or mount it, read-only'
+arch=(x86_64)
+url='https://github.com/jose00735/Paleontologist'
+license=(custom)
+depends=(glibc gcc-libs fuse3 fontconfig freetype2 libglvnd wayland libxkbcommon zlib expat hicolor-icon-theme shared-mime-info)
+makedepends=(go cargo clang lld git)
+optdepends=('xdg-desktop-portal: the dialogs to choose disks and folders'
+            'xdg-utils: open folders and files from the window')
+# Link-time optimisation breaks the C parts of Servo.
+options=(!lto !debug)
+source=("paleontologist::git+file://$(realpath "$startdir/../..")")
+sha256sums=(SKIP)
+
+prepare() {
+  cd paleontologist
+  GOPATH="$srcdir/go" go mod download
+  cd window && cargo fetch --locked --target x86_64-unknown-linux-gnu
+}
+build() {
+  cd paleontologist
+  GOPATH="$srcdir/go" GOCACHE="$srcdir/go-cache" CGO_ENABLED=0 go build -trimpath -buildmode=pie -ldflags '-s -w' -o "$srcdir/engine" .
+  # No folder names of the computer that built it.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+  cd window && CARGO_TARGET_DIR="${PALEO_TARGET:-$srcdir/target}" cargo build --release --frozen
+  install -m755 "${PALEO_TARGET:-$srcdir/target}/release/paleontologist-window" "$srcdir/window"
+}
+check() {
+  cd paleontologist
+  GOPATH="$srcdir/go" GOCACHE="$srcdir/go-cache" go test ./...
+}
+package() {
+  install -Dm755 engine "$pkgdir/usr/bin/paleontologist"
+  install -Dm755 window "$pkgdir/usr/lib/paleontologist/paleontologist-window"
+  cd paleontologist
+  install -Dm644 packaging/arch/paleontologist.desktop "$pkgdir/usr/share/applications/paleontologist.desktop"
+  install -Dm644 window/ui/bone.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/paleontologist.svg"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/paleontologist/README.md"
+}

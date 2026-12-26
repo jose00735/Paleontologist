@@ -1,0 +1,83 @@
+:root { --paper:#eef0ec; --card:#fff; --ink:#20262a; --soft:#5d676c; --line:#d5dad5; --hover:#e3e8e4; --pick:#cfe3e0; --main:#1d6b66; --main-ink:#fff; --bad:#a3352b; --sky:#a9cbd0; --sky-ink:#17333a }
+:root.dark { --paper:#1b1f21; --card:#24292c; --ink:#e9ecea; --soft:#9da8ab; --line:#363d40; --hover:#2d3336; --pick:#24504d; --main:#4fb3a9; --main-ink:#06201d; --bad:#f08a7c; --sky:#23414a; --sky-ink:#e2eff1 }
+* { box-sizing:border-box; margin:0 }
+[hidden] { display:none !important }
+html,body { height:100% }
+body { font:14px/1.45 Inter,"Noto Sans",sans-serif; color:var(--ink); background:var(--paper); overflow:hidden; user-select:none }
+button,input { font:inherit; color:inherit }
+button { border:1px solid var(--line); border-radius:8px; background:var(--card); padding:6px 13px; cursor:pointer; white-space:nowrap }
+button:hover { background:var(--hover) }
+button.main { background:var(--main); color:var(--main-ink); border-color:transparent; font-weight:600 }
+button.main:hover { filter:brightness(1.1) }
+button:disabled { opacity:.45; cursor:default }
+button:focus-visible,input:focus,#files:focus-visible { outline:2px solid var(--main); outline-offset:1px }
+input { border:1px solid var(--line); border-radius:8px; background:var(--card); padding:6px 11px; min-width:0; user-select:text }
+input::placeholder { color:var(--soft) }
+.icon { display:block; flex:none }
+.problem { color:var(--bad) }
+
+#home { height:100%; overflow-y:auto; padding:6vh 24px 32px; display:flex; flex-direction:column; align-items:center; gap:36px }
+.welcome { width:100%; max-width:560px }
+.welcome h1 { font-size:28px; line-height:1.2; margin:18px 0 8px; font-weight:700 }
+.welcome p { color:var(--soft); max-width:52ch }
+.welcome p.problem { color:var(--bad); margin-top:12px }
+#path-form { display:flex; gap:10px; margin-top:22px }
+#path-form input { flex:1; padding:9px 13px }
+#path-form button { padding:9px 18px }
+#recent { width:100%; max-width:560px }
+#recent h2 { font-size:15px; margin-bottom:8px }
+.disk { display:flex; align-items:center; gap:12px; padding:9px 12px; border-radius:8px; cursor:pointer }
+.disk:hover { background:var(--hover) }
+.disk div { flex:1; min-width:0 }
+.disk b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.disk small { display:block; color:var(--soft); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.disk.missing { opacity:.55 }
+.disk button { padding:3px; border-color:transparent; background:none; display:flex }
+
+#dig { height:100%; display:flex }
+#ground { width:238px; flex:none; display:flex; flex-direction:column; background:var(--sky) }
+#sky { padding:14px 16px 26px; color:var(--sky-ink); display:flex; flex-direction:column; align-items:flex-start }
+#sky button { background:transparent; border-color:currentColor; color:inherit; padding:3px 11px; margin-bottom:14px }
+#sky strong { font-size:16px; line-height:1.25; overflow-wrap:anywhere }
+#sky span { font-size:12px; margin-top:3px }
+#layers { flex:1; min-height:0; display:flex; flex-direction:column }
+.layer { position:relative; flex:1 1 0; min-height:54px; padding:10px 14px 6px 16px; border:0; border-radius:0; text-align:left; white-space:normal; display:flex; align-items:flex-start; gap:10px; cursor:pointer; background:var(--c); color:var(--t) }
+.layer:hover { background:var(--c); filter:brightness(1.07) }
+.layer svg.edge { position:absolute; left:0; bottom:100%; width:100%; height:12px; margin-bottom:-1px }
+.layer div { min-width:0 }
+.layer b { display:block; font-weight:600; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.layer small { display:block; font-size:12px; opacity:.88 }
+.layer .marker { margin-top:5px; width:9px; height:9px; border-radius:50%; flex:none; border:1.5px solid currentColor }
+.layer.chosen .marker { background:currentColor; box-shadow:0 0 0 3px color-mix(in srgb,currentColor 30%,transparent) }
+.layer.closed { cursor:default }
+.layer.closed b,.layer.closed small { opacity:.72 }
+.layer.closed .marker { visibility:hidden }
+
+#tray { flex:1; min-width:0; display:flex; flex-direction:column }
+#tray header { padding:12px 16px 8px; display:flex; flex-direction:column; gap:10px }
+.line { display:flex; align-items:center; gap:10px; min-height:34px }
+.round { padding:5px; display:flex }
+#crumbs { flex:1; min-width:0; display:flex; align-items:center; overflow:hidden }
+#crumbs button { border-color:transparent; background:none; padding:4px 7px; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; min-width:26px }
+#crumbs button:last-child { font-weight:600; flex-shrink:0; max-width:60% }
+#crumbs span { color:var(--soft) }
+#search-box input { width:190px }
+#mount-line span { flex:1; min-width:0; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#mount-line b { color:var(--ink); font-weight:600 }
+.columns,.row { display:flex; align-items:center; gap:10px; padding:0 18px }
+.columns { font-size:12px; color:var(--soft); padding-top:4px; padding-bottom:4px; border-bottom:1px solid var(--line) }
+.columns .name { flex:1; padding-left:30px }
+.size { width:84px; text-align:right; flex:none; font-variant-numeric:tabular-nums }
+.time { width:128px; text-align:right; flex:none; font-variant-numeric:tabular-nums }
+#files { flex:1; min-height:0; overflow-y:auto; padding:4px 0 }
+#files:focus-visible { outline-offset:-2px }
+.row { height:30px; cursor:default }
+.row:hover { background:var(--hover) }
+.row.picked { background:var(--pick) }
+.row .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.row .name i { color:var(--soft); font-style:normal }
+.row .size,.row .time { color:var(--soft); font-size:13px }
+.empty { padding:40px 24px; color:var(--soft); text-align:center }
+#tray footer { display:flex; align-items:center; gap:10px; padding:9px 16px; border-top:1px solid var(--line); min-height:53px }
+#status { flex:1; min-width:0; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#status.problem { color:var(--bad); white-space:normal; user-select:text }

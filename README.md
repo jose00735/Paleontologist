@@ -1,6 +1,6 @@
 # Paleontologist 🦴
 
-**Open the Linux or Windows disk inside a VMware `.vmdk` from Windows — no VM, no drivers, no installs.**
+**Open the Linux or Windows disk inside a VMware `.vmdk`, on Windows or Arch Linux. No VM, no drivers, no password.**
 
 Paleontologist reads **btrfs, ext4/ext3/ext2, NTFS and FAT32/FAT16/FAT12** filesystems straight out of a
 `.vmdk` and shows them as a read-only Windows drive letter, in a web browser, or copies files out.
@@ -11,6 +11,41 @@ drag Parrot.vmdk onto paleontologist.exe   →   Z:\  appears in Explorer
 ```
 
 ---
+
+## Arch Linux
+
+```bash
+./make-arch-package.sh --install     # builds the package and installs it
+```
+
+Open **Paleontologist** from the menu, or right-click a `.vmdk` and open it with Paleontologist. The window shows the disk as a
+cut through the ground, one layer for each partition. Look through the files, search, copy them out, or mount the partition as a
+folder that every program can use.
+
+The same from a terminal or a script:
+
+```bash
+paleontologist info -json win7.vmdk                    # partitions and filesystems
+paleontologist mount win7.vmdk                         # ~/Paleontologist/win7 (partition N), until you press Enter
+paleontologist mount -background win7.vmdk             # returns at once and prints the folder
+paleontologist mounts                                  # what is mounted
+paleontologist umount all
+paleontologist find win7.vmdk "*.msstyles" /Windows    # add -json for sizes and dates
+paleontologist cat win7.vmdk Windows/win.ini
+paleontologist extract win7.vmdk Windows/Fonts ~/fonts
+```
+
+`paleontologist help` lists everything. Mounting goes through FUSE, so it needs the package `fuse3` and no password. Everything is
+read-only: links stay inside the disk, and programs found in it are never started. What you mount stays mounted when the window is
+closed.
+
+| Part | |
+|---|---|
+| `main.go`, `tool.go` | The commands |
+| `fusefs/`, `mount_linux.go` | Mounting on Linux |
+| `api_linux.go` | The engine behind the window: lines of JSON on stdin and stdout |
+| `window/` | The window: Rust and [Servo](https://servo.org). The interface is HTML, CSS and JavaScript in `window/ui/` |
+| `packaging/arch/` | The Arch package |
 
 ## Features
 
@@ -135,8 +170,11 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o p
 # Windows on ARM
 GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paleontologist-arm64.exe .
 
-# Linux / macOS (serve, info, ls and extract work; drive letters are Windows-only)
+# Linux (without the window) / macOS (without mounting)
 go build -o paleontologist .
+
+# The window for Linux, with Rust and clang
+cd window && cargo build --release
 ```
 
 On Windows PowerShell, set the variables first: `$env:GOOS="windows"; $env:GOARCH="amd64"`.
@@ -144,6 +182,8 @@ On Windows PowerShell, set the variables first: `$env:GOOS="windows"; $env:GOARC
 Dependencies (fetched automatically by `go build`):
 
 - [`github.com/klauspost/compress`](https://github.com/klauspost/compress) — zstd decompression for btrfs
+- [`github.com/hanwen/go-fuse`](https://github.com/hanwen/go-fuse) — mounting on Linux
+- [`github.com/godbus/dbus`](https://github.com/godbus/dbus) — the file dialog on Linux
 - [`golang.org/x/net/webdav`](https://pkg.go.dev/golang.org/x/net/webdav) — WebDAV server
 
 `go.mod` has a `replace` that fetches `golang.org/x/net` from its GitHub mirror. You can remove it if

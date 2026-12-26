@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paleontologist</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home" hidden>
+  <div class="welcome">
+    <img src="bone.svg" width="84" height="84" alt="">
+    <h1>What is buried in this disk?</h1>
+    <p>Open a VMware disk and look through its files, copy them out, or mount it as a folder. Nothing is ever written to it.</p>
+    <form id="path-form">
+      <input id="path" type="text" placeholder="/path/to/disk.vmdk" aria-label="Path of the disk" spellcheck="false">
+      <button type="button" id="browse" class="main">Open a disk</button>
+    </form>
+    <p id="home-problem" class="problem" hidden></p>
+  </div>
+  <section id="recent" hidden><h2>Opened before</h2><div id="recent-list"></div></section>
+</main>
+
+<main id="dig" hidden>
+  <aside id="ground" aria-label="Partitions">
+    <div id="sky"><button id="back">All disks</button><strong id="disk-name"></strong><span id="disk-about"></span></div>
+    <div id="layers"></div>
+  </aside>
+  <section id="tray">
+    <header>
+      <div class="line">
+        <button id="up" class="round" aria-label="Folder above"></button>
+        <nav id="crumbs" aria-label="Where you are"></nav>
+        <div id="search-box"><input id="search" type="text" placeholder="Search below here" aria-label="Search below here" spellcheck="false"></div>
+      </div>
+      <div class="line" id="mount-line"></div>
+    </header>
+    <div class="columns"><span class="name">Name</span><span class="size">Size</span><span class="time">Changed</span></div>
+    <div id="files" tabindex="0" role="listbox" aria-label="Files" aria-multiselectable="true"></div>
+    <footer><span id="status" role="status"></span><button id="stop" hidden>Stop</button><button id="copy" class="main" hidden>Copy out</button></footer>
+  </section>
+</main>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

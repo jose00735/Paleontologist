@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Paleontologist
+GenericName=Virtual disk reader
+Comment=Look inside VMware disks, copy files out or mount them as a folder
+Exec=paleontologist gui %f
+Icon=paleontologist
+Terminal=false
+Categories=System;FileTools;Utility;
+MimeType=application/x-vmdk-disk;application/x-raw-disk-image;
+StartupWMClass=paleontologist
+Keywords=vmdk;vmware;disk;mount;ntfs;btrfs;ext4;recover;extract;
