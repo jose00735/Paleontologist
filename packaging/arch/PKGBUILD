@@ -17,12 +17,12 @@ sha256sums=(SKIP)
 
 prepare() {
   cd paleontologist
-  GOPATH="$srcdir/go" go mod download
+  GOPATH="$srcdir/go" GOFLAGS=-modcacherw go mod download
   cd window && cargo fetch --locked --target x86_64-unknown-linux-gnu
 }
 build() {
   cd paleontologist
-  GOPATH="$srcdir/go" GOCACHE="$srcdir/go-cache" CGO_ENABLED=0 go build -trimpath -buildmode=pie -ldflags '-s -w' -o "$srcdir/engine" .
+  GOPATH="$srcdir/go" GOCACHE="$srcdir/go-cache" CGO_ENABLED=0 go build -modcacherw -trimpath -buildmode=pie -ldflags '-s -w' -o "$srcdir/engine" .
   # No folder names of the computer that built it.
   export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
   cd window && CARGO_TARGET_DIR="${PALEO_TARGET:-$srcdir/target}" cargo build --release --frozen
