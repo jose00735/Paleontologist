@@ -1,16 +1,15 @@
 # Arch package for Paleontologist. Build it with ../../make-arch-package.sh, from the last commit of this folder.
 pkgname=paleontologist
 pkgver=1.2.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Opens the Linux or Windows disk inside a VMware .vmdk: browse, copy out or mount it, read-only'
 arch=(x86_64)
 url='https://github.com/jose00735/Paleontologist'
 license=(custom)
-depends=(glibc gcc-libs fuse3 fontconfig freetype2 libglvnd wayland libxkbcommon zlib expat hicolor-icon-theme shared-mime-info)
-makedepends=(go cargo clang lld git)
+depends=(koroservo glibc gcc-libs fuse3 fontconfig freetype2 libglvnd wayland libxkbcommon zlib expat hicolor-icon-theme shared-mime-info)
+makedepends=(go cargo git)
 optdepends=('xdg-desktop-portal: the dialogs to choose disks and folders'
             'xdg-utils: open folders and files from the window')
-# Link-time optimisation breaks the C parts of Servo.
 options=(!lto !debug)
 source=("paleontologist::git+file://$(realpath "$startdir/../..")")
 sha256sums=(SKIP)
